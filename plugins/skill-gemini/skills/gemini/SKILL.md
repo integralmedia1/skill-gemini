@@ -1,144 +1,79 @@
 ---
 name: gemini
-description: Run Google Gemini CLI (gemini -p, gemini -r) to delegate code tasks. Use when the user asks to run Gemini, delegate to Gemini, get a second opinion from Gemini, or references Gemini CLI.
-triggers:
-  - gemini
-  - delegate to gemini
-  - ask gemini
-  - gemini cli
-  - second opinion
+description: Use when the user asks to run Gemini CLI (gemini -p, gemini -r) or references Google Gemini for code analysis, refactoring, codebase investigation, or multi-model collaboration
 ---
 
 # Gemini CLI Skill
 
-Delegate tasks to the **Google Gemini CLI** (`gemini`) for code analysis, refactoring, review, planning, and multi-model collaboration. Gemini runs as a separate AI agent with its own tool access, providing a genuine second opinion from a different model family.
-
-## Preflight Check
-
-Before first use in a session, verify the CLI is available:
-
-```bash
-gemini --version
-```
-
-If this fails, stop and inform the user that Gemini CLI is not installed. See https://github.com/google-gemini/gemini-cli for installation.
-
 ## Running a Task
+1. Ask the user (via `AskUserQuestion`) which model to run (`gemini-3.1-pro-preview`, `gemini-3-pro-preview`, `gemini-3-flash-preview`, `gemini-2.5-pro`, or `gemini-2.5-flash`) AND which approval mode to use (`yolo`, `auto_edit`, `plan`, or `default`) in a **single prompt with two questions**.
+2. Select the approval mode required for the task; default to `--approval-mode plan` unless edits or tool execution are necessary.
+3. Assemble the command with the appropriate options:
+   - `-m, --model <MODEL>`
+   - `--approval-mode <yolo|auto_edit|plan|default>`
+   - `-o, --output-format <text|json|stream-json>`
+   - `-s, --sandbox` (isolate tool execution; uses gVisor on Linux, Seatbelt on macOS)
+   - `--include-directories <DIR>` (additional workspace directories for multi-project context)
+   - `-p, --prompt` (non-interactive/headless mode)
+   - `"your prompt here"` (as the prompt value)
+4. When continuing a previous session, use `gemini -r latest -p "follow-up prompt"`. When resuming, don't use configuration flags unless explicitly requested by the user (e.g. if they specify the model when requesting to resume). To resume a specific session: `gemini -r <INDEX> -p "prompt"`.
+5. **IMPORTANT**: By default, append `2>/dev/null` to all `gemini` commands to suppress progress/debug output (stderr). Only show stderr if the user explicitly requests debug output (`-d` flag) or if troubleshooting is needed.
+6. For prompts containing special characters, use `printf` for safe piping:
+   ```bash
+   printf '%s' "Your prompt with 'quotes' and $pecial chars" | gemini -m <MODEL> --approval-mode <MODE> -o text 2>/dev/null
+   ```
+   Alternatively, use `-p` with a heredoc:
+   ```bash
+   gemini -m <MODEL> --approval-mode <MODE> -o text -p "$(cat <<'PROMPT'
+   Your multi-line prompt here.
+   PROMPT
+   )" 2>/dev/null
+   ```
+7. Run the command, capture stdout (stderr filtered as appropriate), and summarize the outcome for the user.
+8. **After Gemini completes**, inform the user: "You can resume this Gemini session at any time by saying 'gemini resume' or asking me to continue with additional analysis or changes."
 
-### Step 1: Gather User Input
-
-Use a single `AskUserQuestion` to collect:
-
-1. **Model** (default: `gemini-3-flash-preview`)
-   - `gemini-3-flash-preview` — fast, good for most tasks
-   - `gemini-2.5-pro` — strongest reasoning, complex tasks
-   - `gemini-2.5-flash` — balanced speed and quality
-2. **Approval mode** (default: `yolo`)
-   - `default` — prompts for approval on each action
-   - `auto_edit` — auto-approves file edits, prompts for other tools
-   - `yolo` — auto-approves all actions (recommended for delegation)
-   - `plan` — read-only mode, no file modifications
-
-If the user has already specified model and/or mode in their message, skip asking for those values.
-
-### Step 2: Construct the Prompt
-
-Write a clear, self-contained prompt for Gemini. Include:
-
-- The specific task or question
-- Relevant file paths or context
-- Expected output format
-- Any constraints
-
-**Important:** The prompt must be self-contained. Gemini has no access to our conversation history.
-
-### Step 3: Assemble and Execute Command
-
-**Non-interactive (headless) mode — always use this for delegation:**
-
-```bash
-gemini -m <MODEL> --approval-mode <MODE> -o text -p "<PROMPT>" 2>/dev/null
-```
-
-**Key flags:**
-- `-m` — model selection
-- `--approval-mode` — controls tool approval behavior
-- `-o text` — plain text output (cleanest for parsing)
-- `-o json` — structured JSON output (when you need to parse results)
-- `-o stream-json` — streaming JSON (for long-running tasks)
-- `-p` — non-interactive/headless mode with prompt
-- `2>/dev/null` — suppress debug/progress output to preserve context window
-
-**For prompts containing special characters, use a heredoc:**
-
-```bash
-gemini -m <MODEL> --approval-mode <MODE> -o text -p "$(cat <<'PROMPT'
-Your multi-line prompt here.
-Can include "quotes" and $pecial characters safely.
-PROMPT
-)" 2>/dev/null
-```
-
-### Step 4: Resume Previous Sessions
-
-To continue a previous Gemini session:
-
-```bash
-# Resume the most recent session
-gemini -r latest -p "<FOLLOW_UP_PROMPT>" 2>/dev/null
-
-# Resume a specific session by index
-gemini -r <INDEX> -p "<FOLLOW_UP_PROMPT>" 2>/dev/null
-
-# List available sessions first
-gemini --list-sessions
-```
-
-When resuming, Gemini retains full context from the previous session including file changes and conversation history.
-
-### Step 5: Report Results
-
-After execution:
-1. Capture and review the full output
-2. Summarize key findings, suggestions, or changes
-3. If Gemini made file changes, review them critically before accepting
-4. Inform the user of the session state (can be resumed later)
-
-### Step 6: Session State
-
-Tell the user:
-- The session is saved and can be resumed with `gemini -r latest`
-- They can list all sessions with `gemini --list-sessions`
-
-## Quick Reference
-
-| Use Case | Approval Mode | Key Flags | Example |
-|----------|--------------|-----------|---------|
-| Code review (read-only) | `plan` | `-o text` | `gemini -m gemini-2.5-pro --approval-mode plan -o text -p "Review src/auth.ts for security issues"` |
-| Refactoring | `yolo` | `-o text` | `gemini -m gemini-3-flash-preview --approval-mode yolo -o text -p "Refactor utils.py to reduce duplication"` |
-| Bug investigation | `plan` | `-o text` | `gemini -m gemini-2.5-pro --approval-mode plan -o text -p "Investigate why tests in test_api.py fail"` |
-| Code generation | `auto_edit` | `-o text` | `gemini -m gemini-3-flash-preview --approval-mode auto_edit -o text -p "Add input validation to handler.go"` |
-| Architecture analysis | `plan` | `-o text` | `gemini -m gemini-2.5-pro --approval-mode plan -o text -p "Analyze the architecture of src/ and suggest improvements"` |
-| Second opinion | `plan` | `-o text` | `gemini -m gemini-2.5-pro --approval-mode plan -o text -p "Review this approach: ..."` |
+### Quick Reference
+| Use case | Approval mode | Key flags |
+| --- | --- | --- |
+| Read-only review or analysis | `plan` | `--approval-mode plan -o text 2>/dev/null` |
+| Apply local edits | `auto_edit` | `--approval-mode auto_edit -o text 2>/dev/null` |
+| Full delegation (auto-approve all) | `yolo` | `--approval-mode yolo -o text 2>/dev/null` |
+| Sandboxed execution | `yolo` | `-s --approval-mode yolo -o text 2>/dev/null` |
+| Codebase investigation | `yolo` | `--approval-mode yolo -o text 2>/dev/null` (uses built-in investigator) |
+| Multi-project context | Match task needs | `--include-directories <DIR> 2>/dev/null` |
+| Resume recent session | Inherited from original | `-r latest -p "prompt" 2>/dev/null` |
+| Structured output | Match task needs | `-o json 2>/dev/null` |
 
 ## Following Up
+- After every `gemini` command, immediately use `AskUserQuestion` to confirm next steps, collect clarifications, or decide whether to resume with `gemini -r latest`.
+- When resuming, pipe the new prompt via `-p`: `gemini -r latest -p "new prompt" 2>/dev/null`. The resumed session automatically uses the same model and approval mode from the original session.
+- Restate the chosen model, approval mode, and any special flags when proposing follow-up actions.
 
-- Use `AskUserQuestion` to confirm next steps after presenting Gemini's output
-- When resuming a session, Gemini retains full context — no need to repeat background
-- For multi-step workflows, prefer resuming over starting new sessions
+## Critical Evaluation of Gemini Output
 
-## Critical Evaluation Guidelines
+Gemini is powered by Google models with their own knowledge cutoffs and limitations. Treat Gemini as a **colleague, not an authority**.
 
-- **Treat Gemini as a colleague, not an authority.** Evaluate its suggestions against your own knowledge.
-- **Cross-model disagreements are valuable.** When Claude and Gemini disagree, investigate — the truth often emerges from examining both perspectives.
-- **Verify claims independently.** If Gemini suggests an API exists or a pattern works, confirm it before implementing.
-- **Different strengths.** Gemini may excel at different tasks. Use it where a fresh perspective adds the most value.
-- **When you disagree:** State your position with evidence. Optionally resume the session to share your counterpoint and iterate.
+### Guidelines
+- **Trust your own knowledge** when confident. If Gemini claims something you know is incorrect, push back directly.
+- **Research disagreements** using WebSearch or documentation before accepting Gemini's claims. Share findings with Gemini via resume if needed.
+- **Remember knowledge cutoffs** - Gemini may not know about recent releases, APIs, or changes that occurred after its training data.
+- **Don't defer blindly** - Gemini can be wrong. Evaluate its suggestions critically, especially regarding:
+  - Model names and capabilities
+  - Recent library versions or API changes
+  - Best practices that may have evolved
+
+### When Gemini is Wrong
+1. State your disagreement clearly to the user
+2. Provide evidence (your own knowledge, web search, docs)
+3. Optionally resume the Gemini session to discuss the disagreement. **Identify yourself as Claude** so Gemini knows it's a peer AI discussion. Use your actual model name (e.g., the model you are currently running as) instead of a hardcoded name:
+   ```bash
+   printf '%s' "This is Claude (<your current model name>) following up. I disagree with [X] because [evidence]. What's your take on this?" | gemini -r latest -o text 2>/dev/null
+   ```
+4. Frame disagreements as discussions, not corrections - either AI could be wrong
+5. Let the user decide how to proceed if there's genuine ambiguity
 
 ## Error Handling
-
-- If `gemini --version` fails → stop, report CLI not installed
-- If execution fails with `MODEL_CAPACITY_EXHAUSTED` (429) → wait 30 seconds and retry, max 3 attempts
-- If execution fails for other reasons → report the error, suggest alternatives
-- Always suppress stderr with `2>/dev/null` unless the user specifically requests debug output (`-d` flag)
-- For very long outputs, use `-o json` and parse the structured result instead of raw text
+- Stop and report failures whenever `gemini --version` or a `gemini -p` command exits non-zero; request direction before retrying.
+- If execution fails with `MODEL_CAPACITY_EXHAUSTED` (429) → wait 30 seconds and retry, max 3 attempts.
+- Before you use high-impact flags (`--approval-mode yolo`, `-s` sandbox) ask the user for permission using AskUserQuestion unless it was already given.
+- When output includes warnings or partial results, summarize them and ask how to adjust using `AskUserQuestion`.

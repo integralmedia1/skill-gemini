@@ -3,23 +3,24 @@
   "name": "skill-gemini",
   "description": "Marketplace for the skill-gemini plugin, enabling Claude Code to delegate tasks to Google Gemini CLI",
   "owner": {
-    "name": "skills-directory",
-    "url": "https://github.com/skills-directory"
+    "name": "integralmedia1",
+    "url": "https://github.com/integralmedia1"
   },
   "plugins": [
     {
       "name": "skill-gemini",
       "source": "./plugins/skill-gemini",
-      "description": "Delegate prompts to Google Gemini CLI for code analysis, refactoring, code review, and multi-model collaboration",
-      "version": "1.0.0",
+      "description": "Delegate prompts to Google Gemini CLI for code analysis, refactoring, codebase investigation, and multi-model collaboration",
+      "version": "1.1.0",
       "category": "development",
-      "homepage": "https://github.com/skills-directory/skill-gemini",
+      "homepage": "https://github.com/integralmedia1/skill-gemini",
       "tags": [
         "skill",
         "gemini",
         "google",
         "automation",
-        "code-review"
+        "code-review",
+        "multi-model"
       ]
     }
   ]

@@ -1,0 +1,22 @@
+{
+  "name": "skill-gemini",
+  "description": "Claude Code skill to delegate prompts to Google Gemini CLI for code analysis, refactoring, code review, and multi-model collaboration",
+  "version": "1.0.0",
+  "author": {
+    "name": "skills-directory",
+    "url": "https://github.com/skills-directory"
+  },
+  "homepage": "https://github.com/skills-directory/skill-gemini",
+  "repository": "https://github.com/skills-directory/skill-gemini",
+  "license": "MIT",
+  "keywords": [
+    "claude-code",
+    "plugin",
+    "skill",
+    "gemini",
+    "google",
+    "automation",
+    "code-review",
+    "multi-model"
+  ]
+}

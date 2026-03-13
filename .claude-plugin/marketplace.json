@@ -1,0 +1,26 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "skill-gemini",
+  "description": "Marketplace for the skill-gemini plugin, enabling Claude Code to delegate tasks to Google Gemini CLI",
+  "owner": {
+    "name": "skills-directory",
+    "url": "https://github.com/skills-directory"
+  },
+  "plugins": [
+    {
+      "name": "skill-gemini",
+      "source": "./plugins/skill-gemini",
+      "description": "Delegate prompts to Google Gemini CLI for code analysis, refactoring, code review, and multi-model collaboration",
+      "version": "1.0.0",
+      "category": "development",
+      "homepage": "https://github.com/skills-directory/skill-gemini",
+      "tags": [
+        "skill",
+        "gemini",
+        "google",
+        "automation",
+        "code-review"
+      ]
+    }
+  ]
+}
